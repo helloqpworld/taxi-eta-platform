@@ -1,5 +1,4 @@
 # Classic ML & MLOps Infrastructure Project
-!!! README НУЖДАЕТСЯ В ДОРАБОТКЕ !!!
 
 Проект сквозного MLOps-контура: от обучения моделей до production-ready сервиса предсказаний.
 
