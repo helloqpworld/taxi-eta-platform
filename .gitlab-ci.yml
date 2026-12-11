@@ -55,5 +55,3 @@ deploy_to_cluster:
     - docker
   only:
     - main
-    - dev
-    - feature/server-deployment
