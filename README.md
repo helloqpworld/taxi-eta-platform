@@ -2,6 +2,10 @@
 
 Проект сквозного MLOps-контура: от обучения моделей до production-ready сервиса предсказаний.
 
+<p align="center">
+  <img src="docs/architecture.svg" alt="Архитектура проекта" width="700">
+</p>
+
 ## 🏗 Стек технологий
 * **ML Pipeline**: `Python 3.11`, `LightGBM`, `XGBoost`, `Scikit-Learn`.
 * **Окружение и зависимости**: `uv` (Rust-менеджер пакетов).
