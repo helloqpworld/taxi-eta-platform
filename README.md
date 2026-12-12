@@ -1,4 +1,4 @@
-# Classic ML & MLOps Infrastructure Project
+# Classic DevOps / MLOps Infrastructure Project
 
 Проект сквозного MLOps-контура: от обучения моделей до production-ready сервиса предсказаний.
 
