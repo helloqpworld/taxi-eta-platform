@@ -3,6 +3,11 @@ repos:
     rev: v4.6.0
     hooks:
       - id: check-yaml
+        exclude: ^\.gitlab-ci\.yml$
+      - id: check-yaml
+        name: check-yaml (gitlab-ci)
+        args: [--unsafe]
+        files: ^\.gitlab-ci\.yml$
       - id: end-of-file-fixer
       - id: trailing-whitespace
       - id: check-added-large-files

@@ -1,57 +1,174 @@
-stages:
-  - test
-  - build
-  - deploy_k8s
+workflow:
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+stages: [test, build, deploy_k8s]
+
+default:
+  tags: [docker]
+  interruptible: true
 
 variables:
-  IMAGE_NAME: "$CI_REGISTRY_IMAGE/predict_service"
   IMAGE_TAG: "$CI_COMMIT_SHORT_SHA"
-  UV_HTTP_TIMEOUT: "300"
 
-# 1. Автоматические тесты
-run_tests:
-  stage: test
-  image: ghcr.io/astral-sh/uv:python3.11-bookworm-slim
-  script:
-    - uv sync --frozen
-    - PYTHONPATH=predict_service uv run pytest predict_service/tests/
-  tags:
-    - docker
+# ==============================================================================
+# СПИСКИ ИЗМЕНЕНИЙ: test/build/deploy компонента используют один якорь,
+# jobs появляются и исчезают синхронно — висячих needs не бывает
+# ==============================================================================
+.predict_changes: &predict_changes
+  - predict_service/**/*
+  - deploy/rbac.yaml
+  - deploy/resource-quota.yaml
+  - deploy/limit-range.yaml
+  - deploy/deployment.yaml
+  - deploy/service-ingress.yaml
+  - deploy/prometheus-monitor.yaml
+  - .gitlab-ci.yml
 
-# 2. Автоматическая сборка через Kaniko
-build_local:
+.sim_changes: &sim_changes
+  - deploy/data_simulator/**/*
+  - .gitlab-ci.yml
+
+.traffic_changes: &traffic_changes
+  - deploy/traffic_generator/**/*
+  - .gitlab-ci.yml
+
+# ==============================================================================
+# ШАБЛОН СБОРКИ
+# kaniko архивирован 06.2025: версия запинена, патчей не будет — миграция отдельным решением
+# --insecure-registry: plain HTTP на push+pull+cache, scoped на наш реестр
+# ==============================================================================
+.kaniko:
   stage: build
   image:
-    name: gcr.io/kaniko-project/executor:v1.14.0-debug
+    name: gcr.io/kaniko-project/executor:v1.23.2-debug
     entrypoint: [""]
-  script:
+  before_script:
     - mkdir -p /kaniko/.docker
-    - echo "{\"auths\":{\"$CI_REGISTRY\":{\"auth\":\"$(printf "%s:%s" "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" | base64 | tr -d '\n')\"}}}" > /kaniko/.docker/config.json
+    - echo "{\"auths\":{\"$CI_REGISTRY\":{\"auth\":\"$(printf '%s:%s' "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" | base64 | tr -d '\n')\"}}}" > /kaniko/.docker/config.json
+  script:
     - /kaniko/executor
-      --context "${CI_PROJECT_DIR}/predict_service"
-      --dockerfile "${CI_PROJECT_DIR}/predict_service/Dockerfile"
+      --context "dir://$CI_PROJECT_DIR/$BUILD_DIR"
+      --dockerfile "$CI_PROJECT_DIR/$BUILD_DIR/Dockerfile"
       --destination "$IMAGE_NAME:$IMAGE_TAG"
-      --destination "$IMAGE_NAME:latest"
-      --insecure
-  tags:
-    - docker
+      --insecure-registry "$CI_REGISTRY"
+      --cache=true
+      --cache-repo "$IMAGE_NAME/cache"
 
-# 3. АВТОМАТИЧЕСКИЙ ДЕПЛОЙ В KUBERNETES (CD)
-deploy_to_cluster:
+# ==============================================================================
+# ШАБЛОН ДЕПЛОЯ: один код-путь на все компоненты
+# Секреты в namespace - руками, до первого деплоя. CI их не создаёт.
+# ==============================================================================
+.deploy:
   stage: deploy_k8s
   image:
-    name: bitnami/kubectl:latest
+    name: alpine/k8s:1.31.4
     entrypoint: [""]
+  interruptible: false
   script:
-    - kubectl cluster-info
-    - echo "Авторизация прошла успешно! Начинаем деплой..."
-    - kubectl apply -f deploy/rbac.yaml #  --validate=false
-    - kubectl apply -f deploy/resource-quota.yaml # --validate=false
-    - kubectl apply -f deploy/limit-range.yaml #  --validate=false
-    - kubectl apply -f deploy/deployment.yaml #  --validate=false
-    - kubectl apply -f deploy/service-ingress.yaml #  --validate=false
-    - kubectl rollout status deployment/fastapi-predict-deployment -n predict-service-ns --timeout=180s
-  tags:
-    - docker
-  only:
-    - main
+    - kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
+    # $MANIFESTS без кавычек — намеренный word splitting флагов -f
+    - kubectl apply -n "$NAMESPACE" $MANIFESTS
+    - kubectl set image -n "$NAMESPACE" "deployment/$DEPLOYMENT" "$CONTAINER=$IMAGE_NAME:$IMAGE_TAG"
+    - kubectl rollout status -n "$NAMESPACE" "deployment/$DEPLOYMENT" --timeout=180s
+
+# ==============================================================================
+# 1. PREDICT SERVICE (predict-service-ns + ServiceMonitor в monitoring)
+# Тесты на requirements.txt — тот же набор зависимостей, что ставит Dockerfile
+# ==============================================================================
+test_predict_service:
+  stage: test
+  image: python:3.11-slim
+  variables:
+    PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip-cache"
+  cache:
+    key:
+      files: [predict_service/requirements.txt]
+    paths: [.pip-cache]
+  script:
+    - pip install -r predict_service/requirements.txt "pytest==8.3.4"
+    - PYTHONPATH=predict_service python -m pytest predict_service/tests/
+  rules:
+    - changes: *predict_changes
+
+build_predict_service:
+  extends: .kaniko
+  needs: [test_predict_service]
+  variables:
+    BUILD_DIR: predict_service
+    IMAGE_NAME: "$CI_REGISTRY_IMAGE/predict_service"
+  rules:
+    - changes: *predict_changes
+
+deploy_predict_service:
+  extends: .deploy
+  resource_group: deploy-predict-service-ns
+  needs: [build_predict_service]
+  variables:
+    NAMESPACE: predict-service-ns
+    DEPLOYMENT: fastapi-predict-deployment
+    CONTAINER: predict-container
+    IMAGE_NAME: "$CI_REGISTRY_IMAGE/predict_service"
+    # Явный список: deploy/ — свалка, directory-apply сюда нельзя
+    MANIFESTS: >-
+      -f deploy/rbac.yaml
+      -f deploy/resource-quota.yaml
+      -f deploy/limit-range.yaml
+      -f deploy/deployment.yaml
+      -f deploy/service-ingress.yaml
+  script:
+    - !reference [.deploy, script]
+    # ServiceMonitor: namespace monitoring зашит в манифест, apply без -n
+    - kubectl apply -f deploy/prometheus-monitor.yaml
+  rules:
+    - changes: *predict_changes
+
+# ==============================================================================
+# 2. DATA SIMULATOR (data-generate-ns)
+# ==============================================================================
+build_data_simulator:
+  extends: .kaniko
+  needs: []
+  variables:
+    BUILD_DIR: deploy/data_simulator
+    IMAGE_NAME: "$CI_REGISTRY_IMAGE/trip-generator"
+  rules:
+    - changes: *sim_changes
+
+deploy_data_simulator:
+  extends: .deploy
+  resource_group: deploy-data-generate-ns
+  needs: [build_data_simulator]
+  variables:
+    NAMESPACE: data-generate-ns
+    DEPLOYMENT: trip-generator
+    CONTAINER: trip-generator
+    IMAGE_NAME: "$CI_REGISTRY_IMAGE/trip-generator"
+    MANIFESTS: "-f deploy/data_simulator"
+  rules:
+    - changes: *sim_changes
+
+# ==============================================================================
+# 3. TRAFFIC GENERATOR (traffic-generator-ns)
+# ==============================================================================
+build_traffic_generator:
+  extends: .kaniko
+  needs: []
+  variables:
+    BUILD_DIR: deploy/traffic_generator
+    IMAGE_NAME: "$CI_REGISTRY_IMAGE/traffic-simulator"
+  rules:
+    - changes: *traffic_changes
+
+deploy_traffic_generator:
+  extends: .deploy
+  resource_group: deploy-traffic-generator-ns
+  needs: [build_traffic_generator]
+  variables:
+    NAMESPACE: traffic-generator-ns
+    DEPLOYMENT: traffic-simulator
+    CONTAINER: traffic-gen
+    IMAGE_NAME: "$CI_REGISTRY_IMAGE/traffic-simulator"
+    MANIFESTS: "-f deploy/traffic_generator"
+  rules:
+    - changes: *traffic_changes
