@@ -14,7 +14,7 @@ spec:
       targetPort: 9090
       protocol: TCP
 ---
-apiVersion: monitoring.coreos.com/v1   # ← исправлено
+apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
   name: trip-generator
@@ -27,5 +27,5 @@ spec:
       app: trip-generator
   endpoints:
     - port: metrics
-      interval: 1m   # ← рекомендую изменить с 1h на 1m
+      interval: 10m
       path: /metrics
