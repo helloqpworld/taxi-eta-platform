@@ -83,10 +83,10 @@ test_predict_service:
     PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip-cache"
   cache:
     key:
-      files: [predict_service/requirements.txt]
+      files: [predict_service/requirements-test.txt]
     paths: [.pip-cache]
   script:
-    - pip install -r predict_service/requirements.txt "pytest==8.3.4"
+    - pip install -r predict_service/requirements-test.txt
     - PYTHONPATH=predict_service python -m pytest predict_service/tests/
   rules:
     - changes: *predict_changes
