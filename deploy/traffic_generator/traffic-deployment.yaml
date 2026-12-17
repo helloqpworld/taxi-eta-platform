@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: traffic-simulator
+  namespace: traffic-generator-ns
+  labels:
+    app: traffic-simulator
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: traffic-simulator
+  template:
+    metadata:
+      labels:
+        app: traffic-simulator
+    spec:
+      imagePullSecrets:
+        - name: gitlab-registry-credentials # создан вручную в этом ns
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: traffic-gen
+          # Плейсхолдер для первого kubectl apply; рабочий тег ($CI_COMMIT_SHORT_SHA) ставит CI через kubectl set image
+          image: 169.58.244.233:5050/root/taska1/traffic-simulator:latest
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: traffic-s3-credentials  # AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+          env:
+            - name: PREDICT_URL
+              value: "http://fastapi-predict-service.predict-service-ns.svc.cluster.local:8000/predict"
+            - name: S3_ENDPOINT_URL
+              value: "http://172.17.0.1:9000"
+            - name: REFERENCE_S3_PATH
+              value: "s3://reference-data-for-simulation/reference-dataframe-for-simulation-(1000,21).parquet"
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "192Mi"
+            limits:
+              cpu: "250m"
+              memory: "512Mi" # pandas+pyarrow+s3fs на импорте ~250Mi RSS
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp-volume
+              mountPath: /tmp
+      volumes:
+        - name: tmp-volume
+          emptyDir:
+            sizeLimit: 64Mi
