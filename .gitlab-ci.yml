@@ -23,6 +23,8 @@ variables:
   - deploy/deployment.yaml
   - deploy/service-ingress.yaml
   - deploy/prometheus-monitor.yaml
+  - pyproject.toml
+  - uv.lock
   - .gitlab-ci.yml
 
 .sim_changes: &sim_changes
@@ -74,20 +76,19 @@ variables:
 
 # ==============================================================================
 # 1. PREDICT SERVICE (predict-service-ns + ServiceMonitor в monitoring)
-# Тесты на requirements.txt — тот же набор зависимостей, что ставит Dockerfile
 # ==============================================================================
 test_predict_service:
   stage: test
-  image: python:3.11-slim
+  image: ghcr.io/astral-sh/uv:python3.11-bookworm-slim
   variables:
-    PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip-cache"
+    UV_CACHE_DIR: "$CI_PROJECT_DIR/.uv-cache"
   cache:
     key:
-      files: [predict_service/requirements-test.txt]
-    paths: [.pip-cache]
+      files: [uv.lock]
+    paths: [.uv-cache]
   script:
-    - pip install -r predict_service/requirements-test.txt
-    - PYTHONPATH=predict_service python -m pytest predict_service/tests/
+    - uv sync --locked --group dev
+    - PYTHONPATH=predict_service uv run pytest predict_service/tests/
   rules:
     - changes: *predict_changes
 
