@@ -25,6 +25,7 @@ feature_store/data/
 
 # === Бэкапы кода, отладка и временные файлы стажировки ===
 *.old
+*.secrets
 scripts/*_old.py
 scripts/test_tg.py
 Dockerfile.retrain.old
