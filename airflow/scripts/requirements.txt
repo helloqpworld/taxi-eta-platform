@@ -1,0 +1,14 @@
+boto3==1.44.23
+botocore==1.44.23
+aiobotocore==3.11.0
+s3fs==2026.9.0
+fsspec==2026.9.0
+numpy==2.4.6
+pandas==3.0.6
+pyarrow==26.0.1
+SQLAlchemy==2.1.9
+psycopg[binary]==3.3.11
+scikit-learn==1.9.1
+lightgbm==4.7.0
+mlflow==3.19.0
+evidently==0.7.23
