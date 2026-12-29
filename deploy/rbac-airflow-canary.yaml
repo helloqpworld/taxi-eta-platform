@@ -1,0 +1,23 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: airflow-canary-manager
+  namespace: predict-service-ns
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "deployments/scale"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: airflow-canary-manager-binding
+  namespace: predict-service-ns
+subjects:
+  - kind: ServiceAccount
+    name: airflow-scheduler # Для LocalExecutor задачи крутятся в scheduler
+    namespace: airflow
+roleRef:
+  kind: Role
+  name: airflow-canary-manager
+  apiGroup: rbac.authorization.k8s.io

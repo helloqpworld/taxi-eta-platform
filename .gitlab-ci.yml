@@ -25,6 +25,8 @@ variables:
   - deploy/prometheus-monitor.yaml
   - pyproject.toml
   - uv.lock
+  - deploy/deployment-canary.yaml
+  - deploy/rbac-airflow-canary.yaml
   - .gitlab-ci.yml
 
 .sim_changes: &sim_changes
@@ -33,6 +35,15 @@ variables:
 
 .traffic_changes: &traffic_changes
   - deploy/traffic_generator/**/*
+  - .gitlab-ci.yml
+
+.mlops_config_changes: &mlops_config_changes
+  - deploy/mlops-config.yaml
+  - .gitlab-ci.yml
+
+.ml_pipeline_changes: &ml_pipeline_changes
+  - airflow/scripts/**/*
+  - deploy/airflow-cm-rbac.yaml
   - .gitlab-ci.yml
 
 # ==============================================================================
@@ -58,18 +69,24 @@ variables:
       --cache-repo "$IMAGE_NAME/cache"
 
 # ==============================================================================
-# ШАБЛОН ДЕПЛОЯ: один код-путь на все компоненты
-# Секреты в namespace - руками, до первого деплоя. CI их не создаёт.
+# БАЗОВЫЙ ШАБЛОН KUBECTL: единая версия клиента на все deploy-джобы
 # ==============================================================================
-.deploy:
+.kubectl:
   stage: deploy_k8s
   image:
     name: alpine/k8s:1.31.4
     entrypoint: [""]
   interruptible: false
+
+# ==============================================================================
+# ШАБЛОН ДЕПЛОЯ: один код-путь на все компоненты
+# Секреты в namespace - руками, до первого деплоя. CI их не создаёт.
+# ==============================================================================
+.deploy:
+  extends: .kubectl
   script:
     - kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
-    # $MANIFESTS без кавычек — намеренный word splitting флагов -f
+    # $MANIFESTS без кавычек - намеренный word splitting флагов -f
     - kubectl apply -n "$NAMESPACE" $MANIFESTS
     - kubectl set image -n "$NAMESPACE" "deployment/$DEPLOYMENT" "$CONTAINER=$IMAGE_NAME:$IMAGE_TAG"
     - kubectl rollout status -n "$NAMESPACE" "deployment/$DEPLOYMENT" --timeout=180s
@@ -116,11 +133,14 @@ deploy_predict_service:
       -f deploy/resource-quota.yaml
       -f deploy/limit-range.yaml
       -f deploy/deployment.yaml
+      -f deploy/deployment-canary.yaml
+      -f deploy/rbac-airflow-canary.yaml
       -f deploy/service-ingress.yaml
   script:
     - !reference [.deploy, script]
     # ServiceMonitor: namespace monitoring зашит в манифест, apply без -n
     - kubectl apply -f deploy/prometheus-monitor.yaml
+    - kubectl set image -n "$NAMESPACE" deployment/fastapi-predict-canary "$CONTAINER=$IMAGE_NAME:$IMAGE_TAG"
   rules:
     - changes: *predict_changes
 
@@ -173,3 +193,49 @@ deploy_traffic_generator:
     MANIFESTS: "-f deploy/traffic_generator"
   rules:
     - changes: *traffic_changes
+
+# ==============================================================================
+# 4. MLOPS CONFIGMAP (airflow)
+# ==============================================================================
+deploy_mlops_config:
+  extends: .kubectl
+  resource_group: deploy-airflow-config
+  needs: []
+  variables:
+    NAMESPACE: airflow
+  script:
+    # Fail-fast: namespace airflow создаёт Helm-релиз Airflow, CI им не владеет.
+    # Рестарт Airflow не нужен: mlops-config через envFrom читают только
+    # эфемерные поды KubernetesPodOperator, создаваемые заново на каждый запуск.
+    # Смонтируешь mlops-config в сам Airflow (extraEnvFrom) — добавь rollout restart.
+    - kubectl apply -n "$NAMESPACE" -f deploy/mlops-config.yaml
+  rules:
+    - changes: *mlops_config_changes
+
+# ==============================================================================
+# 5. ML PIPELINE IMAGE (detect_drift, train, evaluate)
+# ==============================================================================
+build_ml_pipeline:
+  extends: .kaniko
+  needs: []
+  variables:
+    BUILD_DIR: airflow/scripts
+    IMAGE_NAME: "$CI_REGISTRY_IMAGE/ml-pipeline"
+  rules:
+    - changes: *ml_pipeline_changes
+
+deploy_ml_pipeline:
+  extends: .kubectl
+  resource_group: deploy-airflow-ml-image
+  needs: [build_ml_pipeline]
+  variables:
+    NAMESPACE: airflow
+    IMAGE_NAME: "$CI_REGISTRY_IMAGE/ml-pipeline"
+  script:
+    - kubectl apply -n "$NAMESPACE" -f deploy/airflow-cm-rbac.yaml
+    - kubectl create configmap ml-pipeline-image
+        -n "$NAMESPACE"
+        --from-literal=ML_PIPELINE_IMAGE="$IMAGE_NAME:$IMAGE_TAG"
+        --dry-run=client -o yaml | kubectl apply -f -
+  rules:
+    - changes: *ml_pipeline_changes

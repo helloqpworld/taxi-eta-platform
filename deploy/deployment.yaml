@@ -10,10 +10,12 @@ spec:
   selector:
     matchLabels:
       app: fastapi-predict
+      track: prod
   template:
     metadata:
       labels:
         app: fastapi-predict
+        track: prod
     spec:
       serviceAccountName: predict-service-sa
       imagePullSecrets:
@@ -25,16 +27,19 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
+          envFrom:
+            - secretRef:
+                name: minio-credentials
           env:
             # Трафик к MLflow и S3 пускаем по внутреннему шлюзу моста
+            - name: MODEL_ALIAS
+              value: "prod"
+            - name: MODEL_NAME
+              value: "my_best_model"
             - name: MLFLOW_TRACKING_URI
               value: "http://172.18.0.1:5080"
             - name: MLFLOW_S3_ENDPOINT_URL
               value: "http://172.18.0.1:9000"
-            - name: AWS_ACCESS_KEY_ID
-              value: "Sanya_Cool_ML_specialist"
-            - name: AWS_SECRET_ACCESS_KEY
-              value: "IOidNIODiE&g67g&%g&6"
           resources:
             requests:
               cpu: "300m"

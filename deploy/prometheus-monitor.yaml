@@ -9,6 +9,8 @@ spec:
   selector:
     matchLabels:
       app: fastapi-predict # Ищем наш сервис FastAPI
+  podTargetLabels:
+    - track # Копируем метку track (prod/canary) с пода в метрики Prometheus
   namespaceSelector:
     matchNames:
       - predict-service-ns # Ищем в нашей песочнице приложений
