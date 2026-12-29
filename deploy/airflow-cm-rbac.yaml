@@ -12,9 +12,12 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: airflow-worker-read-ml-pipeline-image
+  name: airflow-read-ml-pipeline-image
   namespace: airflow
 subjects:
+  - kind: ServiceAccount
+    name: airflow-scheduler
+    namespace: airflow
   - kind: ServiceAccount
     name: airflow-worker
     namespace: airflow
