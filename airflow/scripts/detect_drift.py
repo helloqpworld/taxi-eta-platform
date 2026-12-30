@@ -37,8 +37,8 @@ ACCESS_SEC = get_required_env("AWS_SECRET_ACCESS_KEY")
 
 # Превращаем postgresql://... из Airflow Connection в postgresql+psycopg2://... для SQLAlchemy
 raw_pg_uri = get_required_env("AIRFLOW_CONN_POSTGRES_MAIN")
-db_url = raw_pg_uri.replace("postgresql://", "postgresql+psycopg2://", 1).replace(
-    "postgres://", "postgresql+psycopg2://", 1
+db_url = raw_pg_uri.replace("postgresql://", "postgresql+psycopg://", 1).replace(
+    "postgres://", "postgresql+psycopg://", 1
 )
 
 # ---------------- 1. загрузка двух датасетов ----------------

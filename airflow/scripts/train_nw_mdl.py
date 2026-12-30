@@ -39,8 +39,8 @@ ACCESS_KEY = get_required_env("AWS_ACCESS_KEY_ID")
 ACCESS_SEC = get_required_env("AWS_SECRET_ACCESS_KEY")
 
 raw_pg_uri = get_required_env("AIRFLOW_CONN_POSTGRES_MAIN")
-db_url = raw_pg_uri.replace("postgresql://", "postgresql+psycopg2://", 1).replace(
-    "postgres://", "postgresql+psycopg2://", 1
+db_url = raw_pg_uri.replace("postgresql://", "postgresql+psycopg://", 1).replace(
+    "postgres://", "postgresql+psycopg://", 1
 )
 
 # ---------------- 1. ЗАГРУЗКА ДВУХ ДАТАСЕТОВ ----------------
