@@ -7,7 +7,7 @@ data:
   # Common to both detect_drift.py and train_nw_mdl.py
   DRIFT_SHARE: "0.2"
   MINIO_BUCKET: "ml-monitoring"
-  MINIO_INTERNAL_URL: "http://172.18.0.1:9000"
+  MINIO_INTERNAL_URL: "http://172.21.0.1:9000"
   MINIO_PUBLIC_URL: "http://169.58.244.233:9000"
   REFERENCE_S3_URI: "s3://reference-data-for-simulation/reference-dataframe-for-simulation-(1000,21).parquet" # Не делал os.getenv(name)
 
