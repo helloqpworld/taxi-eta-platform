@@ -123,6 +123,7 @@ def normalize_dtypes(df: pd.DataFrame, source: str) -> pd.DataFrame:
 
 ref = normalize_dtypes(ref, "ref")
 cur = normalize_dtypes(cur, "cur")
+cur = cur[ref.columns]
 
 diff_dtypes = ref.dtypes.compare(cur.dtypes)
 if not diff_dtypes.empty:
