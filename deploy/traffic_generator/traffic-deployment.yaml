@@ -39,7 +39,7 @@ spec:
             - name: PREDICT_URL
               value: "http://fastapi-predict-service.predict-service-ns.svc.cluster.local:8000/predict"
             - name: S3_ENDPOINT_URL
-              value: "http://172.17.0.1:9000"
+              value: "http://172.21.0.1:9000"
             - name: REFERENCE_S3_PATH
               value: "s3://reference-data-for-simulation/reference-dataframe-for-simulation-(1000,21).parquet"
           resources:

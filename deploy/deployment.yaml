@@ -37,9 +37,9 @@ spec:
             - name: MODEL_NAME
               value: "my_best_model"
             - name: MLFLOW_TRACKING_URI
-              value: "http://172.18.0.1:5080"
+              value: "http://172.21.0.1:5080"
             - name: MLFLOW_S3_ENDPOINT_URL
-              value: "http://172.18.0.1:9000"
+              value: "http://172.21.0.1:9000"
           resources:
             requests:
               cpu: "300m"
