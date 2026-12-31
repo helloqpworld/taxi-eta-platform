@@ -3,6 +3,10 @@ FROM python:3.11-slim
 WORKDIR /scripts
 ENV PYTHONPATH="/scripts"
 
+# Устанавливаем системную библиотеку OpenMP, необходимую для работы LightGBM
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
 # Копируем бинарник uv для быстрой и детерминированной установки
 COPY --from=ghcr.io/astral-sh/uv:0.5.14 /uv /uvx /bin/
 
