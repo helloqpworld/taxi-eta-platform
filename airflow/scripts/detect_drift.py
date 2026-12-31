@@ -102,13 +102,15 @@ detected = share >= DRIFT_SHARE
 # ---------------- 3.* извлечение дрейфующих колонок ----------------
 clean_list = []
 for item in param_dict["metrics"][1:]:
-    buff = item["metric_id"][18:].split(",") + [str(round(item["value"], 4))]
+    raw_id = item.get("metric_name") or item.get("metric_id", "")
+    buff = raw_id[18:].split(",") + [str(round(item["value"], 4))]
     clean_list.append(
         [
             el.replace("method=", "").replace("threshold=", "").replace(")", "")
             for el in buff
         ]
     )
+
 drift_list = []
 for row in clean_list:
     if row[1] == "ks":
