@@ -1,10 +1,4 @@
-# Classic DevOps / MLOps Infrastructure Project
-
-Проект сквозного MLOps-контура: от обучения моделей до production-ready сервиса предсказаний.
-
-
-
-
+# Taxi Trip Duration Prediction — End-to-End MLOps Platform
 
 ## Живое демо (Live Demo — Read-Only)
 
@@ -16,11 +10,7 @@
 | **Мониторинг (Grafana)** | [grafana.169.58.244.233.nip.io](http://grafana.169.58.244.233.nip.io/d/fastapi-canary-obs/fastapi-observability-and-canary) | Анонимный вход (`Viewer`) | Дашборд **FastAPI Observability & Canary**: распределение трафика `prod` vs `canary`, p95 latency, процент ошибок, доля дрейфующих признаков и метрики генератора данных. |
 | **Оркестрация (Airflow 3)** | [airflow.169.58.244.233.nip.io](http://airflow.169.58.244.233.nip.io/) | Логин: `demo`<br>Пароль: `DemoViewOnly` (роль `Viewer`) | DAG **`synthetic_data_drift_and_retrain`**: граф пайплайна, изолированный запуск шагов в `KubernetesPodOperator`, логи Evidently/LightGBM и логику автоотката Canary по метрикам Prometheus. |
 
-
-
-
-
-## 🏗 Стек технологий
+## Стек технологий
 * **ML Pipeline**: `Python 3.11`, `LightGBM`, `XGBoost`, `Scikit-Learn`.
 * **Окружение и зависимости**: `uv` (Rust-менеджер пакетов).
 * **Версионирование данных**: `DVC` (Data Version Control).
@@ -28,25 +18,7 @@
 * **Inference API**: `FastAPI` (микросервис) + `Jinja2` (UI-страница).
 * **Качество кода**: `pre-commit` хуки (`black`, `isort`).
 
-
-
-
-
-# Taxi Trip Duration Prediction — End-to-End MLOps Platform
-
-[![Python](https://shields.io)](https://python.org)
-[![FastAPI](https://shields.io)](https://tiangolo.com)
-[![Airflow](https://shields.io)](https://apache.org)
-[![Kubernetes](https://shields.io)](https://kubernetes.io)
-[![MLflow](https://shields.io)](https://mlflow.org)
-[![Prometheus](https://shields.io)](https://prometheus.io)
-[![GitLab CI](https://shields.io)](https://gitlab.com)
-
-> **Production-like MLOps-платформа** для прогнозирования длительности поездок такси с автоматической детекцией дрейфа данных (Data Drift), переобучением модели в изолированных подах Kubernetes и безопасной канареечной выкаткой (Canary Release) под контролем SLA-метрик.
-
----
-
-## 🏗 Архитектура и поток данных
+## Архитектура и поток данных
 
 ```mermaid
 flowchart LR
@@ -82,14 +54,4 @@ flowchart LR
 
 </details>
 
----
-
-## 🛠 Стек технологий
-
-| Слой системы | Инструменты | Назначение в проекте |
-| :--- | :--- | :--- |
-| **ML & Data Quality** | `Python 3.11`, `LightGBM`, `Scikit-Learn`, `Evidently`, `PyArrow` | Обучение градиентного бустинга, валидация типов и расчёт статистического дрейфа признаков. |
-| **Оркестрация и CI/CD** | `Apache Airflow 3.2`, `GitLab CI`, `Kaniko`, `uv` | Запуск ML-шагов в эфемерных подах K8s, детерминированная сборка образов без root и деплой манифестов. |
-| **Инфраструктура** | `Kubernetes (KinD)`, `Helm`, `Ingress-Nginx` | Изоляция сервисов по namespace, маршрутизация трафика и защита эндпоинтов через Rate Limiting. |
-| **Хранение и Registry** | `MLflow Model Registry`, `MinIO (S3)`, `PostgreSQL` | Версионирование моделей с алиасами (`@prod`, `@canary`), хранение артефактов и логов инференса. |
-| **Observability** | `Prometheus`, `Grafana`, `Telegram Bot API` | Сбор метрик инференса и дрейфа в реальном времени, дашборды SLA и алертинг по этапам релиза. |
+## The End
