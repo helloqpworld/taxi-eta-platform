@@ -3,6 +3,9 @@
 Проект сквозного MLOps-контура: от обучения моделей до production-ready сервиса предсказаний.
 
 
+
+
+
 ## Живое демо (Live Demo — Read-Only)
 
 Проект развёрнут в Kubernetes (KinD) с автоматическим переобучением модели при дрейфе данных и канареечным релизом (Canary Release). Все интерфейсы открыты в режиме **только для просмотра (Read-Only)**:
@@ -14,9 +17,8 @@
 | **Оркестрация (Airflow 3)** | [airflow.169.58.244.233.nip.io](http://airflow.169.58.244.233.nip.io/) | Логин: `demo`<br>Пароль: `DemoViewOnly` (роль `Viewer`) | DAG **`synthetic_data_drift_and_retrain`**: граф пайплайна, изолированный запуск шагов в `KubernetesPodOperator`, логи Evidently/LightGBM и логику автоотката Canary по метрикам Prometheus. |
 
 
-<p align="center">
-  <img src="docs/architecture.svg" alt="Архитектура проекта" width="700">
-</p>
+
+
 
 ## 🏗 Стек технологий
 * **ML Pipeline**: `Python 3.11`, `LightGBM`, `XGBoost`, `Scikit-Learn`.
@@ -26,78 +28,68 @@
 * **Inference API**: `FastAPI` (микросервис) + `Jinja2` (UI-страница).
 * **Качество кода**: `pre-commit` хуки (`black`, `isort`).
 
----
 
-## 📁 Структура проекта
-```text
-.
-├── data/                           # Данные (отслеживаются через DVC)
-│   ├── raw/                        # Сырые датасеты
-│   └── processed/                  # Подготовленные признаки
-├── src/                            # Код ML-пайплайна
-│   ├── data_prep.py                # Очистка данных
-│   ├── features.py                 # Генерация фичей
-│   ├── train.py                    # Обучение и логирование в MLflow
-│   └── predict.py                  # Локальный пакетный инференс
-├── predict_service/                # [Контур предсказаний] Сервис FastAPI
-│   ├── app/main.py                 # Логика сервера и загрузка модели в RAM
-│   ├── templates/index.html        # HTML-страница с кнопкой загрузки
-│   ├── requirements.txt            # Зависимости инференса (включая pyarrow)
-│   ├── Dockerfile                  # Оптимизированный Docker-образ на uv
-│   └── docker-compose.yml          # Запуск контейнера FastAPI
-├── docker-compose.yml              # [Контур обучения] Стек (Postgres, MinIO, MLflow)
-├── pyproject.toml / uv.lock        # Конфигурация проекта и зависимостей хоста
-└── .pre-commit-config.yaml         # Настройки линтеров перед коммитом
-```
+
+
+
+# Taxi Trip Duration Prediction — End-to-End MLOps Platform
+
+[![Python](https://shields.io)](https://python.org)
+[![FastAPI](https://shields.io)](https://tiangolo.com)
+[![Airflow](https://shields.io)](https://apache.org)
+[![Kubernetes](https://shields.io)](https://kubernetes.io)
+[![MLflow](https://shields.io)](https://mlflow.org)
+[![Prometheus](https://shields.io)](https://prometheus.io)
+[![GitLab CI](https://shields.io)](https://gitlab.com)
+
+> **Production-like MLOps-платформа** для прогнозирования длительности поездок такси с автоматической детекцией дрейфа данных (Data Drift), переобучением модели в изолированных подах Kubernetes и безопасной канареечной выкаткой (Canary Release) под контролем SLA-метрик.
 
 ---
 
-## 🚀 Быстрый старт
+## 🏗 Архитектура и поток данных
 
-### 1. Подготовка секретов
-Создайте файлы `.env` в корне проекта и в папке `predict_service/` на основе шаблонов `.env.example`, заполнив пароли к базам и S3.
+```mermaid
+flowchart LR
+    Sim[Traffic & Data Simulator] -->|POST /predict| Ing[Ingress Nginx]
+    Ing -->|Traffic Split| Prod[FastAPI Prod]
+    Ing -.->|Canary Traffic| Can[FastAPI Canary]
+    Sim -->|Batch Logs| PG[(PostgreSQL)]
 
-### 2. Запуск инфраструктуры (Контур обучения)
-В корне проекта поднимите базы и MLflow:
-```bash
-docker compose up -d
+    subgraph K8s [Kubernetes Cluster / Airflow 3]
+        direction TB
+        AF[Airflow Scheduler] -->|KubernetesPodOperator| Drift[1. Evidently Drift Check]
+        Drift -->|Drift Detected| Train[2. LightGBM Retrain]
+        Train --> Eval[3. Champion vs Challenger]
+        Eval -->|Better| Canary[4. Canary Rollout & PromQL SLA]
+    end
+
+    PG --> Drift
+    Train -->|Artifacts & Registry| MLF[MLflow + MinIO S3]
+    MLF -->|@prod| Prod
+    MLF -->|@canary| Can
+    Prod & Can -->|/metrics| Prom[Prometheus + Grafana]
+    Prom -->|5xx & p95 Check| Canary
+    Canary -->|Alerts| TG[Telegram Bot]
 ```
-*Интерфейсы: MLflow UI — `http://localhost:5050`, MinIO Console — `http://localhost:9001`.*
 
-### 3. Обучение и регистрация модели
-1. Стяните данные и разверните окружение хоста:
-   ```bash
-   dvc pull
-   uv venv --python 3.11 && source .venv/bin/activate && uv sync
-   pre-commit install
-   ```
-2. Запустите обучение (модель автоматически улетит в MinIO):
-   ```bash
-   python src/train.py
-   ```
-3. В **MLflow UI** зарегистрируйте модель под именем `my_best_model` и присвойте целевой версии алиас **`prod`**.
+<details>
+<summary><b>Подробное описание этапов пайплайна (нажмите, чтобы развернуть)</b></summary>
 
-### 4. Запуск сервиса предсказаний (Контур инференса)
+1. **Сбор и симуляция трафика:** генератор отправляет батчи запросов на `Ingress` (маршрутизация на `prod` и `canary`) и пишет статистику поездок в `PostgreSQL`.
+2. **Детекция дрейфа (`detect_drift`):** Airflow запускает изолированный под, который сверяет свежие данные из БД с референсом из `MinIO` через `Evidently`, публикует метрики дрейфа в `Prometheus` и сохраняет HTML-отчёт в S3.
+3. **Переобучение и оценка (`train` → `evaluate`):** при превышении порога дрейфа обучается новая модель `LightGBM`, регистрируется в `MLflow` и сравнивается с текущей `@prod`-моделью.
+4. **Canary Release и автооткат:** если новая модель лучше, она получает алиас `@canary`, поднимается 1 реплика `fastapi-predict-canary`, и сенсор Airflow отслеживает `5xx error rate < 1%` и `p95 latency < 0.5s` в `Prometheus` с уведомлениями в Telegram.
 
-#### Вариант А: Локальный запуск (На той же машине)
-В `predict_service/docker-compose.yml` используется `network_mode: "host"`. FastAPI видит базы через `localhost`.
-```bash
-cd predict_service
-docker compose up --build -d
-```
-*Интерфейс: `http://localhost:8000`*
-
-#### Вариант Б: Продакшн запуск (На удаленном сервере)
-В `.env` укажите реальный IP сервера баз (`MAIN_SERVER_IP=10.70.115.153`). В `docker-compose.yml` раскомментируйте проброс портов `8000:8000` и закомментируйте `network_mode`.
-```bash
-docker compose up --build -d
-```
-*Интерфейс: `http://<IP_СЕРВЕРА_ФАСТАПИ>:8000`*
+</details>
 
 ---
 
-## 💻 Работа с интерфейсом
-1. Откройте страницу приложения в браузере.
-2. Выберите файл формата **`.csv`** или **`.parquet`** (колонки должны совпадать с фичами модели).
-3. Нажмите **«Загрузить и предсказать»**.
-4. Браузер автоматически скачает готовый файл с добавленной колонкой **`prediction`**.
+## 🛠 Стек технологий
+
+| Слой системы | Инструменты | Назначение в проекте |
+| :--- | :--- | :--- |
+| **ML & Data Quality** | `Python 3.11`, `LightGBM`, `Scikit-Learn`, `Evidently`, `PyArrow` | Обучение градиентного бустинга, валидация типов и расчёт статистического дрейфа признаков. |
+| **Оркестрация и CI/CD** | `Apache Airflow 3.2`, `GitLab CI`, `Kaniko`, `uv` | Запуск ML-шагов в эфемерных подах K8s, детерминированная сборка образов без root и деплой манифестов. |
+| **Инфраструктура** | `Kubernetes (KinD)`, `Helm`, `Ingress-Nginx` | Изоляция сервисов по namespace, маршрутизация трафика и защита эндпоинтов через Rate Limiting. |
+| **Хранение и Registry** | `MLflow Model Registry`, `MinIO (S3)`, `PostgreSQL` | Версионирование моделей с алиасами (`@prod`, `@canary`), хранение артефактов и логов инференса. |
+| **Observability** | `Prometheus`, `Grafana`, `Telegram Bot API` | Сбор метрик инференса и дрейфа в реальном времени, дашборды SLA и алертинг по этапам релиза. |
