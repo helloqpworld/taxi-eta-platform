@@ -12,6 +12,16 @@ extraEnvFrom: |
   - secretRef:
       name: mlops-secrets
 
+grafana:
+  grafana.ini:
+    auth.anonymous:
+      enabled: true
+      org_role: Viewer
+    users:
+      allow_sign_up: false
+    server:
+      root_url: "grafana.169.58.244.233.nip.io"
+
 createUserJob:
   defaultUser:
     username: admin
