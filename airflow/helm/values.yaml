@@ -12,6 +12,10 @@ extraEnvFrom: |
   - secretRef:
       name: mlops-secrets
 
+extraEnv: |
+  - name: AIRFLOW__API__BASE_URL
+    value: "airflow.169.58.244.233.nip.io"
+
 grafana:
   grafana.ini:
     auth.anonymous:
