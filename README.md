@@ -9,14 +9,9 @@
 
 | Сервис | Ссылка | Доступ | Что можно посмотреть |
 | :--- | :--- | :--- | :--- |
-| **Inference API (Swagger UI)** | [predict.169.58.244.233.nip.io/docs](http://predict.169.58.244.233.nip.io/) | Без авторизации (Rate limit: 5 RPS) | Отправить тестовый POST-запрос на `/predict` и получить прогноз длительности поездки от актуальной `@prod`-модели. |
+| **Inference API (Swagger UI)** | [predict.169.58.244.233.nip.io](http://predict.169.58.244.233.nip.io/) | Без авторизации (Rate limit: 5 RPS) | Отправить тестовый POST-запрос на `/predict` и получить прогноз длительности поездки от актуальной `@prod`-модели. |
 | **Мониторинг (Grafana)** | [grafana.169.58.244.233.nip.io](http://grafana.169.58.244.233.nip.io/) | Анонимный вход (`Viewer`) | Дашборд **FastAPI Observability & Canary**: распределение трафика `prod` vs `canary`, p95 latency, процент ошибок, доля дрейфующих признаков и метрики генератора данных. |
-| **Оркестрация (Airflow 3)** | [airflow.169.58.244.233.nip.io](http://airflow.169.58.244.233.nip.io/) | Логин: `demo`<br>Пароль: `DemoViewOnly2027!` (роль `Viewer`) | DAG **`synthetic_data_drift_and_retrain`**: граф пайплайна, изолированный запуск шагов в `KubernetesPodOperator`, логи Evidently/LightGBM и логику автоотката Canary по метрикам Prometheus. |
-
-### Безопасность и изоляция стенда
-* **Принцип наименьших привилегий:** гостевые аккаунты ограничены ролью `Viewer` (запуск задач, изменение конфигов и перезапуск подов заблокированы).
-* **Защита секретов:** пароли БД, ключи S3 (MinIO) и токены хранятся в изолированных `Kubernetes Secrets` и не попадают в репозитории или логи.
-* **Сетевая изоляция:** локальный реестр образов (GitLab Registry), база данных PostgreSQL, MinIO и MLflow закрыты от прямого внешнего доступа.
+| **Оркестрация (Airflow 3)** | [airflow.169.58.244.233.nip.io](http://airflow.169.58.244.233.nip.io/) | Логин: `demo`<br>Пароль: `DemoViewOnly` (роль `Viewer`) | DAG **`synthetic_data_drift_and_retrain`**: граф пайплайна, изолированный запуск шагов в `KubernetesPodOperator`, логи Evidently/LightGBM и логику автоотката Canary по метрикам Prometheus. |
 
 
 <p align="center">
