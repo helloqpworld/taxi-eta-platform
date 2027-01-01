@@ -24,7 +24,7 @@ grafana:
     users:
       allow_sign_up: false
     server:
-      root_url: "grafana.169.58.244.233.nip.io"
+      root_url: "http://grafana.169.58.244.233.nip.io"
 
 createUserJob:
   defaultUser:
