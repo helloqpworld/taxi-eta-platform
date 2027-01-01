@@ -1,0 +1,45 @@
+# 1. Grafana (анонимный Viewer)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grafana-demo-ingress
+  namespace: monitoring
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    nginx.ingress.kubernetes.io/limit-rps: "10"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: grafana.169.58.244.233.nip.io
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: prometheus-stack-grafana
+                port:
+                  number: 80
+---
+# 2. Airflow UI (вход под demo / Viewer)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: airflow-demo-ingress
+  namespace: airflow
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    nginx.ingress.kubernetes.io/limit-rps: "10"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: airflow.169.58.244.233.nip.io
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: airflow-api-server
+                port:
+                  number: 8080
