@@ -21,31 +21,26 @@ metadata:
   namespace: predict-service-ns
   annotations:
     nginx.ingress.kubernetes.io/ssl-redirect: "false"
-    nginx.ingress.kubernetes.io/use-regex: "true"
 spec:
   ingressClassName: nginx
   rules:
     - host: predict.local
       http:
         paths:
-        - path: /
-          pathType: Prefix
-          backend:
-            service:
-              name: fastapi-predict-service
-              port:
-                number: 8000
-        - path: /predict
-          pathType: Exact
-          backend:
-            service:
-              name: fastapi-predict-service
-              port:
-                number: 8000
-        - path: /internal/drift-report
-          pathType: ImplementationSpecific
-          backend:
-            service:
-              name: fastapi-predict-service
-              port:
-                number: 8000
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: fastapi-predict-service
+                port:
+                  number: 8000
+    - host: predict.169.58.244.233.nip.io
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: fastapi-predict-service
+                port:
+                  number: 8000
