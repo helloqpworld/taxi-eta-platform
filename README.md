@@ -10,7 +10,7 @@
 | Сервис | Ссылка | Доступ | Что можно посмотреть |
 | :--- | :--- | :--- | :--- |
 | **Inference API (Swagger UI)** | [predict.169.58.244.233.nip.io](http://predict.169.58.244.233.nip.io/) | Без авторизации (Rate limit: 5 RPS) | Отправить тестовый POST-запрос на `/predict` и получить прогноз длительности поездки от актуальной `@prod`-модели. |
-| **Мониторинг (Grafana)** | [grafana.169.58.244.233.nip.io](http://grafana.169.58.244.233.nip.io/) | Анонимный вход (`Viewer`) | Дашборд **FastAPI Observability & Canary**: распределение трафика `prod` vs `canary`, p95 latency, процент ошибок, доля дрейфующих признаков и метрики генератора данных. |
+| **Мониторинг (Grafana)** | [grafana.169.58.244.233.nip.io](http://grafana.169.58.244.233.nip.io/d/fastapi-canary-obs/fastapi-observability-and-canary) | Анонимный вход (`Viewer`) | Дашборд **FastAPI Observability & Canary**: распределение трафика `prod` vs `canary`, p95 latency, процент ошибок, доля дрейфующих признаков и метрики генератора данных. |
 | **Оркестрация (Airflow 3)** | [airflow.169.58.244.233.nip.io](http://airflow.169.58.244.233.nip.io/) | Логин: `demo`<br>Пароль: `DemoViewOnly` (роль `Viewer`) | DAG **`synthetic_data_drift_and_retrain`**: граф пайплайна, изолированный запуск шагов в `KubernetesPodOperator`, логи Evidently/LightGBM и логику автоотката Canary по метрикам Prometheus. |
 
 
